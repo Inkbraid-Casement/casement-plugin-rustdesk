@@ -4,7 +4,7 @@ version = "0.2.0"
 edition = "2021"
 license = "AGPL-3.0-only"
 description = "RustDesk support for Casement: a Casement protocol plugin for self-hosted RustDesk servers"
-repository = "https://github.com/Inkbraid/casement-plugin-rustdesk"
+repository = "https://github.com/Inkbraid-Casement/casement-plugin-rustdesk"
 publish = false
 
 [lib]
