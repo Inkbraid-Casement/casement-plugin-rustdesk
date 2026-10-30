@@ -267,13 +267,31 @@ This program is free software under the **GNU Affero General Public License,
 version 3** ([LICENSE](LICENSE)).
 
 It reuses code from RustDesk, which is licensed under the AGPL-3.0
-(© Purslane Ltd. and contributors). RustDesk's `hbb_common` crate currently
-ships no licence file of its own; it is part of RustDesk's AGPL-3.0
-workspace and is used under that licence.
+(© Purslane Ltd. and contributors). RustDesk's `hbb_common`, `base` and
+`default_net` crates currently ship no licence file of their own; they are
+RustDesk's code and are used under RustDesk's licence.
 
-The program contains libvpx, aom, libyuv and libopus (BSD licences); their
-licences are in `licenses/` in each release zip. `magnum-opus` is under the
-MIT or Apache-2.0 licence.
+The program contains libvpx, aom, libyuv and libopus (BSD licences), built
+by vcpkg, and libsodium (ISC licence), which the `libsodium-sys` crate
+builds in. `magnum-opus` is under the MIT or Apache-2.0 licence.
+
+Each release zip has the licence texts in `licenses/`: one file for each
+library vcpkg builds (among them libjpeg-turbo, which libyuv needs for
+functions the program doesn't use), libsodium's, the x86inc licence of
+libvpx's and aom's assembly code, the Rust standard library's, and
+`rust-crates.txt` with the licences of all crates in the Windows build,
+written by cargo-about (`about.toml`, `about.hbs`, `ci/package.sh`). The
+crate list includes mozjpeg; this software is based in part on the work of
+the Independent JPEG Group. `ci/licenses/` holds the texts that come with
+neither: RustDesk's `LICENCE` for its crates, the upstream licences of
+`dlopen_derive` and of the C++ zmij, which the zmij crate ports, and the
+files above. `scrap` declares the MIT licence but has no licence text,
+upstream either; it is listed with the standard MIT text and its author.
+
+`webm` and `webm-sys`, which are in the crate list, are under the Mozilla
+Public License 2.0; their source is
+https://github.com/rustdesk-org/rust-webm at commit
+`d2c4d3ac133c7b0e4c0f656da710b48391981e64`, as `Cargo.lock` records.
 
 Casement itself is a separate program that talks to this plugin only through
 the documented protocol in [docs/plugin-protocol.md](docs/plugin-protocol.md);

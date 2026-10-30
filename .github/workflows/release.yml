@@ -3,7 +3,8 @@ name: Release
 # Pushing a tag like v0.1.0 builds the plugin and publishes a release with
 # the zip. GitHub adds the tag's source archives to every release, which
 # keeps each binary next to its corresponding source as the AGPL requires;
-# the zip carries the licences of the libraries built into the program.
+# the zip carries the licences of the libraries and crates built into the
+# program.
 
 on:
   push:
@@ -53,16 +54,14 @@ jobs:
           if ("v$version" -ne "${{ github.ref_name }}") { throw "tag ${{ github.ref_name }} != crate version $version" }
       - run: cargo build --release
       - run: cargo test --release
+      - name: Install cargo-about
+        run: cargo install cargo-about --locked --version 0.9.3 --features cli
       - name: Package
+        shell: bash
+        run: ci/package.sh target/release "$(cygpath -m "$VCPKG_ROOT")/installed/x64-windows-static" dist
+      - name: Zip
         shell: pwsh
-        run: |
-          New-Item -ItemType Directory -Force dist/rustdesk/licenses | Out-Null
-          Copy-Item target/release/casement-rustdesk.exe, plugin.json, icon.png, LICENSE, README.md, CHANGELOG.md dist/rustdesk/
-          # The licences of the libraries vcpkg built into the exe.
-          foreach ($port in 'aom', 'libvpx', 'libyuv', 'opus') {
-            Copy-Item "$env:VCPKG_ROOT/installed/x64-windows-static/share/$port/copyright" "dist/rustdesk/licenses/$port.txt"
-          }
-          Compress-Archive -Path dist/rustdesk -DestinationPath "casement-rustdesk-${{ github.ref_name }}-windows-x64.zip"
+        run: Compress-Archive -Path dist/rustdesk -DestinationPath "casement-rustdesk-${{ github.ref_name }}-windows-x64.zip"
       - uses: softprops/action-gh-release@v2
         with:
           files: casement-rustdesk-${{ github.ref_name }}-windows-x64.zip

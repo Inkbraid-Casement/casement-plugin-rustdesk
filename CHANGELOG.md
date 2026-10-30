@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.1 (unreleased)
+
+- The release zip carries more licences in `licenses/`: those of all
+  libraries vcpkg builds, libsodium's, the x86inc licence of libvpx's and
+  aom's assembly code and the Rust standard library's, and in
+  `rust-crates.txt` those of the Rust crates, written by cargo-about from
+  `Cargo.lock`.
+
 ## 0.2.0 (2026-10-23)
 
 - Sound: the peer's sound plays on Windows' default output device. The
