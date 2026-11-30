@@ -23,7 +23,9 @@ env:
 jobs:
   linux:
     name: Linux tests
-    runs-on: ubuntu-latest
+    # Ubuntu 26.04's GCC no longer compiles the C++ that webm-sys bundles
+    # (libwebm without <cstdint>), nor libsodium-sys's bundled libsodium.
+    runs-on: ubuntu-24.04
     env:
       PKG_CONFIG_PATH: ${{ github.workspace }}/ci/pkgconfig
     steps:
@@ -60,7 +62,8 @@ jobs:
   # device) can't play: under Wine, into PulseAudio.
   sound:
     name: Sound output under Wine
-    runs-on: ubuntu-latest
+    # Ubuntu 26.04's Wine has no wineserver on PATH, which check.sh calls.
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - name: Tools
