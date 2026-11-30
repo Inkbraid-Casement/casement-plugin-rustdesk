@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.2.1 (unreleased)
+## 0.2.1 (2026-11-29)
 
 - The release zip carries more licences in `licenses/`: those of all
   libraries vcpkg builds, libsodium's, the x86inc licence of libvpx's and
