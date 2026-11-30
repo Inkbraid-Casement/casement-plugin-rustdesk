@@ -7,6 +7,11 @@
   aom's assembly code and the Rust standard library's, and in
   `rust-crates.txt` those of the Rust crates, written by cargo-about from
   `Cargo.lock`.
+- Each release carries the sources that GitHub's source archive of the tag
+  leaves out, as the AGPL asks, in
+  `casement-rustdesk-<version>-third-party-sources.tar.gz`: those of the
+  libraries vcpkg builds into the program, with the vcpkg ports and triplet
+  that built them, and the crates `Cargo.lock` takes from git repositories.
 
 ## 0.2.0 (2026-10-23)
 

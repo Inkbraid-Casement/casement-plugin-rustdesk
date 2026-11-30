@@ -1,10 +1,13 @@
 name: Release
 
 # Pushing a tag like v0.1.0 builds the plugin and publishes a release with
-# the zip. GitHub adds the tag's source archives to every release, which
-# keeps each binary next to its corresponding source as the AGPL requires;
-# the zip carries the licences of the libraries and crates built into the
-# program.
+# the zip and its complete corresponding source, as the AGPL requires.
+# GitHub adds the tag's source archives to every release; what the program
+# is built from that comes from elsewhere is one more file: the sources of
+# the libraries vcpkg builds into the exe, with the vcpkg ports and triplet
+# that built them, and the crates Cargo.lock takes from git repositories
+# rather than crates.io. The zip carries the licences of the libraries and
+# crates built into the program.
 
 on:
   push:
@@ -16,9 +19,9 @@ permissions:
 env:
   CARGO_TERM_COLOR: always
   VCPKG_COMMIT_ID: "9e593bb18ea69cc5095e012465dcd675a822ed0d"
-  # vcpkg removed its GitHub Actions cache backend; built packages are kept
-  # in a folder that actions/cache saves instead.
-  VCPKG_BINARY_SOURCES: "clear;files,C:\\vcpkg-binary-cache,readwrite"
+  # Built from source, not restored from a cache: the published third-party
+  # sources are then exactly the ones this build used.
+  VCPKG_BINARY_SOURCES: "clear"
 
 jobs:
   release:
@@ -29,12 +32,6 @@ jobs:
         uses: KyleMayes/install-llvm-action@v2
         with:
           version: "15.0.6"
-      - name: Cache the built codec libraries
-        uses: actions/cache@v4
-        with:
-          path: C:\vcpkg-binary-cache
-          key: vcpkg-x64-windows-static-${{ env.VCPKG_COMMIT_ID }}-${{ hashFiles('vcpkg.json', 'vcpkg-ports/**') }}
-          restore-keys: vcpkg-x64-windows-static-${{ env.VCPKG_COMMIT_ID }}-
       - name: Set up vcpkg
         uses: lukka/run-vcpkg@v11
         with:
@@ -44,8 +41,10 @@ jobs:
       - name: Build the codec libraries
         shell: bash
         run: |
-          mkdir -p /c/vcpkg-binary-cache
-          "$VCPKG_ROOT/vcpkg" install --triplet x64-windows-static --x-install-root="$VCPKG_ROOT/installed"
+          if ! "$VCPKG_ROOT/vcpkg" install --triplet x64-windows-static --x-install-root="$VCPKG_ROOT/installed"; then
+            find "$VCPKG_ROOT/buildtrees" -name "*.log" -exec sh -c 'echo "== $1"; tail -n 50 "$1"' _ {} \;
+            exit 1
+          fi
       - uses: dtolnay/rust-toolchain@stable
       - name: Check the tag matches the crate version
         shell: pwsh
@@ -62,7 +61,83 @@ jobs:
       - name: Zip
         shell: pwsh
         run: Compress-Archive -Path dist/rustdesk -DestinationPath "casement-rustdesk-${{ github.ref_name }}-windows-x64.zip"
+      - name: Third-party sources
+        shell: bash
+        run: |
+          root=$(cygpath -m "$VCPKG_ROOT")
+          libs="$root/installed/x64-windows-static"
+          name="casement-rustdesk-$GITHUB_REF_NAME-third-party-sources"
+          mkdir -p "$name/vcpkg/ports" "$name/vcpkg/triplets" "$name/crates"
+          # Each library vcpkg built records in its SBOM where its source
+          # came from (git+https://HOST/PATH@REF) and the vcpkg port tree
+          # that built it; the overlay ports have no tree there and come from
+          # vcpkg-ports/. vcpkg downloads a GitHub repository as
+          # ORG-REPO-REF.tar.gz, and another git repository as PORT-REF.tar.gz.
+          for spdx in "$libs"/share/*/vcpkg.spdx.json; do
+            port=$(basename "$(dirname "$spdx")")
+            tree=
+            sources=0
+            for loc in $(grep -o '"downloadLocation": *"git+https://[^"]*"' "$spdx" |
+                         sed -e 's#.*"git+https://##' -e 's#"$##'); do
+              url=${loc%@*}
+              ref=${loc##*@}
+              ref=${ref//\//_-}
+              case ${url,,} in
+                github.com/microsoft/vcpkg)
+                  tree=$ref
+                  continue
+                  ;;
+                github.com/*)
+                  repo=${url#*/}
+                  archive="${repo%%/*}-${repo#*/}-$ref.tar.gz"
+                  [ -f "$root/downloads/$archive" ] || archive="$port-$ref.tar.gz"
+                  ;;
+                *)
+                  archive="$port-$ref.tar.gz"
+                  ;;
+              esac
+              cp "$root/downloads/$archive" "$name/vcpkg/"
+              sources=$((sources + 1))
+            done
+            if [ "$sources" -eq 0 ]; then
+              echo "no git source recorded for the vcpkg port $port" >&2
+              exit 1
+            fi
+            if [ -n "$tree" ]; then
+              git -C "$root" archive --prefix="$port/" "$tree" | tar -x -C "$name/vcpkg/ports"
+            else
+              cp -r "vcpkg-ports/$port" "$name/vcpkg/ports/"
+            fi
+          done
+          cp "$root/triplets/x64-windows-static.cmake" "$name/vcpkg/triplets/"
+          # The crates Cargo.lock takes from git repositories rather than
+          # crates.io, as cargo vendor copies them.
+          vendor="$(cygpath -m "$RUNNER_TEMP")/vendor"
+          cargo vendor --quiet --locked --versioned-dirs "$vendor" > /dev/null
+          for crate in $(tr -d '\r' < Cargo.lock |
+                         awk '/^\[\[package\]\]/ { n = ""; v = "" } /^name = / { n = $3 } /^version = / { v = $3 } /^source = "git\+/ { print n "-" v }' |
+                         tr -d '"'); do
+            cp -r "$vendor/$crate" "$name/crates/"
+          done
+          {
+            echo "The sources casement-rustdesk.exe $GITHUB_REF_NAME is built from that its"
+            echo "repository's source archive doesn't hold."
+            echo
+            echo "vcpkg/: the libraries vcpkg built into the exe, as vcpkg $VCPKG_COMMIT_ID"
+            echo "(https://github.com/microsoft/vcpkg) downloaded them, with the vcpkg ports"
+            echo "(build scripts and patches) and the triplet that built them: \"vcpkg"
+            echo "install --triplet x64-windows-static\" in the plugin's source folder, with"
+            echo "vcpkg.json and vcpkg-ports from there."
+            echo
+            echo "crates/: the crates Cargo.lock takes from git repositories rather than"
+            echo "crates.io (RustDesk's own and RustDesk's forks), as \"cargo vendor"
+            echo "--versioned-dirs\" copies them. The other crates are on crates.io at the"
+            echo "versions Cargo.lock names."
+          } > "$name/README.txt"
+          tar -czf "$name.tar.gz" "$name"
       - uses: softprops/action-gh-release@v2
         with:
-          files: casement-rustdesk-${{ github.ref_name }}-windows-x64.zip
+          files: |
+            casement-rustdesk-${{ github.ref_name }}-windows-x64.zip
+            casement-rustdesk-${{ github.ref_name }}-third-party-sources.tar.gz
           generate_release_notes: true

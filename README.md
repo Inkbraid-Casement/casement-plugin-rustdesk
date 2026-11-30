@@ -44,8 +44,10 @@ unpack it so that you get
         licenses\
 ```
 
-then restart Casement. Each release also carries the matching source code
-(the tag and GitHub's source archives).
+then restart Casement. Each release also carries the matching source code:
+the tag and GitHub's source archives, and
+`casement-rustdesk-<version>-third-party-sources.tar.gz` with what those
+leave out.
 
 ## Addresses
 
@@ -302,4 +304,10 @@ licensed CC BY 4.0. The icon is the project's own artwork
 
 If you run a modified version for others over a network, the AGPL requires
 you to offer them its source. Every release of this plugin is published
-together with its source (the release tag and its source archive).
+together with its complete source: the release tag and its source archive,
+and `casement-rustdesk-<version>-third-party-sources.tar.gz`, which holds
+what the program is built from that comes from elsewhere. That is the
+sources of the libraries vcpkg builds into it, with the vcpkg ports and
+triplet that built them, and the crates `Cargo.lock` takes from git
+repositories rather than crates.io (RustDesk's own and its forks); the
+other crates are on crates.io at the versions `Cargo.lock` names.
